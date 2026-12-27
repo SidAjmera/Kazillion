@@ -94,12 +94,12 @@ class Rooms {
     if (room.phase !== 'play' || round !== room.round || p.done || Date.now() > this.deadline(room, p)) return { status: 'closed' };
     const res = KZ.check(room.prompt, text);
     if (res.status === 'ok') {
-      p.done = true; p.item = res.item; p.score += KZ.TIERS[res.item.tier].points;
+      p.done = true; p.item = { name: res.name, tier: res.item.tier }; p.score += KZ.TIERS[res.item.tier].points;
       this.push(room); this.maybeEnd(room);
-      return { status: 'ok', name: res.item.name, tier: res.item.tier };
+      return { status: 'ok', name: res.name, tier: res.item.tier };
     }
     if (res.status !== 'empty') { p.penalty += KZ.MISS_COST * 1000; this.push(room); this.maybeEnd(room); }
-    return { status: res.status, name: res.item?.name };
+    return { status: res.status, name: res.name };
   }
 
   deadline(room, p) { return room.endsAt - p.penalty; }

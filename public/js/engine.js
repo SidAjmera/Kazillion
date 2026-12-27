@@ -17,23 +17,46 @@
     .replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9+#]+/g, ' ').trim();
   const letters = s => normalize(s).replace(/[^a-z]/g, '');
 
-  // Singular and plural count as the same answer.
-  const fold = s => s.split(' ').map(w => w.length > 3 ? w.replace(/ies$/, 'y').replace(/(?:(ss|x|ch|sh)es|([^s])s)$/, '$1$2') : w).join('');
+  // Singular and plural, British and American, and "and" / "n" / "&" all count as the same answer.
+  const SAME = { mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', oxen: 'ox', wolves: 'wolf', knives: 'knife', calves: 'calf', leaves: 'leaf', loaves: 'loaf', scarves: 'scarf',
+    lice: 'louse', shelves: 'shelf', potatoes: 'potato', tomatoes: 'tomato', mangoes: 'mango', grey: 'gray', colour: 'color', colouring: 'coloring', yoghurt: 'yogurt', chilli: 'chili', chile: 'chili', chillies: 'chili',
+    chilies: 'chili', jewellery: 'jewelry', theatre: 'theater', centre: 'center', harbour: 'harbor', aluminium: 'aluminum', whisky: 'whiskey', doughnut: 'donut', doughnuts: 'donut', barbecue: 'bbq', barbeque: 'bbq',
+    saint: 'st', mount: 'mt', flavour: 'flavor', armour: 'armor', travelling: 'traveling', moustache: 'mustache', pyjamas: 'pajama', pyjama: 'pajama', policemen: 'policeman', firemen: 'fireman', and: '', n: '' };
+  const single = w => SAME[w] ?? (w.length > 3 ? w.replace(/ies$/, 'y').replace(/(?:(ss|x|ch|sh)es|([^s])s)$/, '$1$2') : w);
+  const fold = s => s.split(' ').map(w => single(w)).join('') || s;
+  const squash = s => s.replace(/ /g, '');
   const GROUPS = { Film: 'Culture', History: 'Culture', Language: 'Culture', Tech: 'Science', Money: 'Places' };
-  const DROP = { cheese: 'cheese', gems: 'stone', dances: 'dance', greekletters: 'letter' };
+  // Words a player may add or leave out without changing the answer.
+  const DROP = { cheese: ['cheese'], fruit: ['fruit'], gems: ['stone', 'gemstone'], dances: ['dance', 'dancing'], greekletters: ['letter'], rivers: ['river'], seas: ['sea', 'ocean'], pasta: ['pasta'],
+    drink: ['drink'], dogs: ['dog'], cat: ['cat'], bird: ['bird'], fabric: ['fabric', 'cloth'], colour: ['colour', 'color'], condiment: ['sauce', 'dressing'], flower: ['flower'], cocktail: ['cocktail'],
+    spice: ['powder', 'seed', 'seeds', 'leaf', 'leaves', 'ground', 'fresh', 'dried'], hobby: ['playing', 'going', 'doing', 'watching'], genre: ['music'], tree: ['tree'], tube: ['station'],
+    sandwich: ['sandwich', 'toastie'], icecream: ['ice cream'], creature: ['monster'], subject: ['studies', 'class'], sport: ['racing'], uscity: ['city'], capitals: ['city'] };
 
   const toItem = (raw, tier) => {
-    const [name, ...aliases] = raw.trim().split('/');
-    return { name, tier, keys: [name, ...aliases].map(normalize) };
+    const names = raw.trim().split('/').map(n => n[0].toUpperCase() + n.slice(1)).filter((n, i, all) => all.findIndex(m => normalize(m) === normalize(n)) === i);
+    return { name: names[0], tier, names, keys: names.map(normalize) };
   };
+  // Closed lists of names. Everywhere else a describing word in front is fine: "red tulip" counts as Tulip.
+  const EXACT = new Set('africa asia europe americas states statecaps eurocaps usparks olympics nba nfl mlb nhl elements bones constellations moons units dinos shakespeare greek pixar bond presidents currencies greekletters capitals seas rivers tube uscity engtown nationality scientist langs creature'.split(' '));
   const sets = [
     ...SETS.map(s => ({ ...s, lines: s.tiers.trim().split('\n').map((l, i) => [...l.split(','), ...(MORE.extend[s.id]?.[i] || [])]) })),
-    ...MORE.sets.map(s => ({ ...s, lines: s.tiers }))
+    ...MORE.sets.map(s => ({ ...s, lines: s.tiers.map((t, i) => [...t, ...(MORE.extend[s.id]?.[i] || [])]) }))
   ].map(({ lines, tiers, ...s }) => {
-    const items = lines.flatMap((line, i) => line.map(raw => toItem(raw, i + 1)));
+    // "Dragon Fruit" and "Dragonfruit" are one answer, as are "Shelf" and "Shelves": join them at the lower value.
+    const bySpelling = new Map(), kept = new Set();
+    for (const item of lines.flatMap((line, i) => line.map(raw => toItem(raw, i + 1)))) {
+      const all = [...new Set(item.keys.map(k => bySpelling.get(fold(k))).filter(Boolean)), item], into = all[0];
+      kept.add(into);
+      for (const twin of all.slice(1)) {
+        kept.delete(twin);
+        twin.keys.forEach((k, i) => { if (!into.keys.includes(k)) { into.keys.push(k); into.names.push(twin.names[i]); } });
+      }
+      for (const k of into.keys) bySpelling.set(fold(k), into);
+    }
+    const items = [...kept];
     const index = new Map();
     for (const i of items) for (const k of i.keys) if (!index.has(fold(k))) index.set(fold(k), i);
-    return { ...s, topic: GROUPS[s.topic] || s.topic, drop: s.drop || DROP[s.id], items, index };
+    return { ...s, topic: GROUPS[s.topic] || s.topic, drop: DROP[s.id] || [], items, index };
   });
   const topics = [...new Set(sets.map(s => s.topic))];
 
@@ -44,8 +67,8 @@
     const out = [];
     for (const set of sets) {
       const add = (key, rule, test) => {
-        const items = set.items.filter(i => test(letters(i.name), i.name));
-        if (viable(items)) out.push({ id: `${set.id}:${key}`, set, noun: set.noun, topic: set.topic, rule, items });
+        const fits = name => test(letters(name), name), items = set.items.filter(i => i.names.some(fits));
+        if (viable(items)) out.push({ id: `${set.id}:${key}`, set, noun: set.noun, topic: set.topic, rule, fits, items });
       };
       add('any', '', () => true);
       if (set.words === false) continue;
@@ -96,7 +119,7 @@
   // A few of the rarest valid answers, shown after a round.
   function suggest(prompt, n = 3, except = null) {
     return prompt.items.filter(i => i !== except && i.tier >= 5)
-      .map(i => ({ i, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, n).map(x => x.i.name);
+      .map(i => ({ i, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, n).map(x => x.i.names.find(prompt.fits));
   }
 
   function distance(a, b) {
@@ -110,21 +133,62 @@
     return prev[b.length];
   }
 
-  // Returns {status:'ok'|'offrule'|'unknown'|'empty', item}
+  // Typing slips, word by word: same first letter, one slip in a word of five letters or more, two from nine.
+  // Infinity means a different answer.
+  function slips(q, k) {
+    const a = q.split(' '), b = k.split(' ');
+    if (a.length !== b.length) return squash(q).length > 6 && q[0] === k[0] && distance(squash(q), squash(k)) <= 1 ? 1 : Infinity;
+    let total = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      const d = distance(a[i], b[i]), long = Math.min(a[i].length, b[i].length);
+      if (a[i][0] !== b[i][0] || d > (long >= 8 && a[i].length >= 9 ? 2 : long >= 4 && a[i].length >= 5 ? 1 : 0)) return Infinity;
+      total += d;
+    }
+    return total <= 2 ? total : Infinity;
+  }
+
+  // Every word that appears in some listed answer. Lets "jack fruit" pass as two words, but not "app le".
+  let vocabulary;
+  const realWords = q => {
+    vocabulary ||= new Set(sets.flatMap(s => s.items.flatMap(i => i.keys.flatMap(k => k.split(' ')))));
+    return q.split(' ').every(w => w.length > 2 && vocabulary.has(w));
+  };
+
+  // The ways a typed answer might be written on our lists, closest first.
+  function readings(q, drop) {
+    const out = [q], bare = q.replace(/^(a|an|the|some|my) /, '');
+    if (bare !== q) out.push(bare);
+    for (const w of drop) if (bare.endsWith(' ' + w)) out.push(bare.slice(0, -w.length - 1)); else if (bare.startsWith(w + ' ')) out.push(bare.slice(w.length + 1));
+    for (const w of drop) out.push(`${bare} ${w}`, `${w} ${bare}`);
+    return out;
+  }
+
+  // Returns {status:'ok'|'offrule'|'unknown'|'empty', item, name}. name is the listed spelling the player meant.
   function check(prompt, text) {
     const q = normalize(text);
     if (!q) return { status: 'empty' };
-    const { items: all, index, drop } = prompt.set;
-    let hit = all.find(i => i.keys.includes(q)) || index.get(fold(q)) || index.get(fold(q.replace(/^(a|an|the) /, '')));
-    if (!hit && drop) hit = index.get(fold(q.endsWith(' ' + drop) ? q.slice(0, -drop.length - 1) : `${q} ${drop}`));
+    const { items: all, index, drop } = prompt.set, tries = readings(q, drop);
+    let hit = all.find(i => i.keys.includes(q)), key = q;
+    for (const t of hit ? [] : tries) if ((hit = index.get(fold(t)))) { key = hit.keys.find(k => fold(k) === fold(t)); break; }
     if (!hit) {
-      const allowed = q.length >= 9 ? 2 : q.length >= 5 ? 1 : 0;
-      const near = allowed ? all.map(i => ({ i, d: Math.min(...i.keys.map(k => distance(q, k))) }))
-        .filter(x => x.d <= allowed).sort((a, b) => a.d - b.d) : [];
-      if (near.length && (near.length === 1 || near[0].d < near[1].d)) hit = near[0].i;
+      const near = all.map(i => i.keys.map(k => ({ i, k, d: slips(q, k) })).sort((a, b) => a.d - b.d)[0])
+        .filter(x => x.d < Infinity).sort((a, b) => a.d - b.d);
+      if (near.length && (near.length === 1 || near[0].d < near[1].d)) { hit = near[0].i; key = near[0].k; }
+    }
+    let described = false;
+    if (!hit && !EXACT.has(prompt.set.id)) {
+      const words = q.split(' ');
+      for (let i = 1; i < words.length && !hit; i++) {
+        const rest = fold(words.slice(i).join(' ')); hit = index.get(rest);
+        if (hit) { key = hit.keys.find(k => fold(k) === rest); described = true; }
+      }
     }
     if (!hit) return { status: 'unknown' };
-    return { status: prompt.items.includes(hit) ? 'ok' : 'offrule', item: hit };
+    // A spelling rule is met by what was typed, or by the same answer spaced, hyphenated or pluralised another way.
+    const same = hit.names.filter((n, i) => fold(hit.keys[i]) === fold(key)), fit = same.find(prompt.fits);
+    const typed = !fit && realWords(q) && prompt.fits(q) && (described ? prompt.id.endsWith(':words') : squash(q) === squash(key));
+    return { status: fit || typed ? 'ok' : 'offrule', item: hit, name: fit || hit.names[hit.keys.indexOf(key)] };
   }
 
   const dayKey = (d = new Date()) =>

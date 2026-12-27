@@ -62,3 +62,30 @@ test('long streams never repeat a prompt back to back and only use every categor
   assert.equal(new Set(run.slice(0, KZ.sets.length).map(p => p.set.id)).size, KZ.sets.length);
 });
 test('previous day crosses year ends', () => assert.equal(KZ.previousDay('2027-01-01'), '2026-12-31'));
+test('one word or two is the same answer, and meets the more-than-one-word rule', () => {
+  const words = KZ.prompts.find(p => p.id === 'fruit:words');
+  for (const a of ['dragonfruit', 'dragon fruit', 'Dragon-Fruit', 'passionfruit', 'starfruit', 'jack fruit']) assert.equal(KZ.check(words, a).status, 'ok', a);
+  for (const a of ['apple', 'app le']) assert.equal(KZ.check(words, a).status, 'offrule', a);
+  for (const s of KZ.sets) {
+    const seen = new Map();
+    for (const i of s.items) for (const k of i.keys) {
+      const q = k.replace(/ /g, ''); assert.ok(!seen.has(q) || seen.get(q) === i, `${s.id}: "${k}" is split over two answers`); seen.set(q, i);
+    }
+  }
+});
+test('everyday names, synonyms and describing words count', () => {
+  for (const [id, a, same] of [['condiment', 'mayo', 'mayonnaise'], ['drink', 'coke', 'coca cola'], ['sport', 'soccer', 'football'], ['veg', 'courgette', 'zucchini'], ['animal', 'mice', 'mouse'], ['flower', 'red tulip', 'tulip'], ['rivers', 'the river nile', 'nile'], ['body', 'boobs', 'breast']])
+    assert.equal(KZ.check(base(id), a).item, KZ.check(base(id), same).item, a);
+  for (const [id, a] of [['fruit', 'green apple'], ['colour', 'light blue'], ['clothes', 'denim jacket'], ['icecream', 'oreo'], ['kitchen', 'salt']]) assert.equal(KZ.check(base(id), a).status, 'ok', a);
+  assert.equal(KZ.check(base('africa'), 'big egypt').status, 'unknown');
+});
+test('a typo never turns one answer into another', () => {
+  for (const [id, a, wrong] of [['kitchen', 'coaster', 'Toaster'], ['job', 'banker', 'Baker'], ['hobby', 'beading', 'Reading'], ['colour', 'baby blue', 'Navy blue'], ['animal', 'anglerfish', 'Angelfish']])
+    assert.notEqual(KZ.check(base(id), a).item?.name, wrong, a);
+  for (const [id, a, right] of [['pasta', 'spagetti', 'Spaghetti'], ['drink', 'cappucino', 'Cappuccino'], ['instruments', 'accordian', 'Accordion']]) assert.equal(KZ.check(base(id), a).item.name, right);
+});
+test('a spelling rule goes by the name that was typed', () => {
+  const c = KZ.prompts.find(p => p.id === 'veg:start-c');
+  assert.equal(KZ.check(c, 'courgette').status, 'ok'); assert.equal(KZ.check(c, 'zucchini').status, 'offrule');
+  for (const p of KZ.prompts) for (const name of KZ.suggest(p, 50)) assert.equal(KZ.check(p, name).status, 'ok', `${p.id} ${name}`);
+});

@@ -220,7 +220,7 @@ Ruby, PHP, Swift, SQL, TypeScript/TS, Go/Golang, Rust
 Kotlin, R, Scratch, Perl, Lua, CSS, Scala, MATLAB, BASIC/Visual Basic, Assembly
 Haskell, Fortran, COBOL, Pascal, Dart, Lisp/Common Lisp, Julia, Objective-C, Bash, Elixir, Groovy, F#/fsharp, Clojure
 Erlang, Prolog, Ada, Smalltalk, Scheme, OCaml, Zig, Nim, APL, Forth, Tcl, Racket, Crystal, Brainfuck, Eiffel, Simula, ALGOL, Elm, Gleam, Idris, Agda, D, J, K, Standard ML/SML, PostScript, Odin, Raku, Hack, Solidity, Verilog, VHDL, Logo, ABAP, PureScript` },
-    { id: 'currencies', topic: 'Money', noun: 'the name of a currency in use today', tiers: `
+    { id: 'currencies', topic: 'Money', noun: 'a currency in use today', tiers: `
 Dollar/US Dollar, Euro, Pound/Pound Sterling/Sterling
 Yen, Peso, Rupee, Won
 Yuan/Renminbi, Franc/Swiss Franc, Ruble/Rouble, Real, Krona/Krone

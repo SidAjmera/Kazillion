@@ -9,21 +9,28 @@ load = lambda p: json.loads((C / p).read_text())
 norm = lambda s: re.sub(r'[^a-z0-9+#]+', ' ', re.sub(r"['’.]", '', ''.join(c for c in unicodedata.normalize('NFD', s) if not unicodedata.combining(c)).lower().replace('&', ' and '))).strip()
 # Phrases score as their words do, so each extra word costs some frequency.
 freq = lambda s: zipf_frequency(norm(s.split('/')[0]), 'en') - 1.2 * norm(s.split('/')[0]).count(' ')
-JUNK = set(map(norm, '''Fish|Cooking fish|Birds|Nut|Bone|Butter|Cheese|Cheese product|Bros|Full on|University|Citizen of Antigua and Barbuda|Stuff|C change|Top|Fool|43-Man Squamish|Team play|Field game|Club|God Father|God Mother|Eagle ray|Bell pepper'''.split('|')))
+JUNK = set(map(norm, '''Fish|Cooking fish|Birds|Nut|Bone|Butter|Cheese|Cheese product|Bros|Full on|University|Citizen of Antigua and Barbuda|Stuff|C change|Top|Fool|43-Man Squamish|Team play|Field game|Club|God Father|God Mother|Eagle ray|Bell pepper|Chrysantemum|Griffon'''.split('|')))
 OBVIOUS = {}
 for line in (HERE / 'obvious.txt').read_text().splitlines():
     if line and line[0] != '#':
         k, v = line.split(':', 1); OBVIOUS[k] = {norm(a): i for i, part in enumerate(v.split('|')) for a in part.split(',')}
 def clean(items):
-    out, seen = [], set()
+    """Tidy names and join repeats. A repeat's aliases are kept: "mayonnaise" then "mayonnaise/mayo" gives both."""
+    out, home = [], {}
     for raw in items:
         parts = [re.sub(r'\s*[\(\[].*?[\)\]]', '', p).strip(' *') for p in raw.split('/')]
         parts = [p for p in parts if p and norm(p) and len(p) < 45 and ',' not in p]
-        keep = []
+        if not parts: continue
+        found = [home[norm(p)] for p in parts if norm(p) in home]
+        entry = found[0] if found else []
+        if not found: out.append(entry)
+        for other in found[1:]:
+            if other is not entry:
+                for p in other: home[norm(p)] = entry
+                entry += other; out[:] = [e for e in out if e is not other]
         for p in parts:
-            if norm(p) not in seen: seen.add(norm(p)); keep.append(p)
-        if keep and keep[0] == parts[0]: out.append('/'.join([keep[0][0].upper() + keep[0][1:]] + keep[1:]))
-    return out
+            if norm(p) not in home: home[norm(p)] = entry; entry.append(p)
+    return ['/'.join([e[0][0].upper() + e[0][1:]] + e[1:]) for e in out]
 def tiers(items, pins):
     """Split a list by how often each answer appears in everyday English."""
     out = [[] for _ in range(6)]; rest = []; hit = set()
@@ -87,16 +94,48 @@ last = [norm(s).split(' ')[-1] for s in sci]
 add('scientist', 'Science', 'a famous scientist', [s + ('/' + s.split(' ')[-1] if last.count(l) == 1 else '') for s, l in zip(sci, last)], words=False)
 
 hand = json.loads(sys.stdin.read())  # existing answers per hand-ranked set
+# Misspellings, repeats and things that aren't the category at all.
+NOT = dict(fruit='Kiwi fruit|Mandarine|Currant|Chili pepper', instruments='Saxaphone', veg='Lavender|Chamomile|Paprika|Herbs and spice|Legume|Tubers|Anise|Caraway|Topinambur|Soy bean')
 sources = dict(fruit=load('foods/fruits.json')['fruits'], veg=load('foods/vegetables.json')['vegetables'], cheese=load('foods/curds.json')['curds'], dinos=load('animals/dinosaurs.json')['dinosaurs'], dogs=load('animals/dogs.json')['dogs'], gems=load('materials/gemstones.json')['gemstones'], instruments=load('music/instruments.json')['instruments'], langs=load('technology/programming_languages.json') if isinstance(load('technology/programming_languages.json'), list) else next(v for v in load('technology/programming_languages.json').values() if isinstance(v, list)))
 extend = {}
 for id, items in sources.items():
-    have = set(hand[id]); t = [[], [], [], [], [], []]
+    have = {norm(k) for t in hand[id] for a in t for k in a.split('/')}; t = [[], [], [], [], [], []]
     for s in clean([i if isinstance(i, str) else i['name'] for i in items]):
         ks = [k for k in map(norm, s.split('/'))]
-        if ks[0] in JUNK: continue
+        if ks[0] in JUNK or ks[0] in map(norm, NOT.get(id, '').split('|')): continue
         if any(k in have or k + 's' in have or k.rstrip('s') in have for k in ks): continue
         have.update(ks); f = freq(s); t[4 if f >= 2.6 else 5].append(s)
     extend[id] = t
+# Everyday answers from extra.txt. A synonym joins its original; "green apple" lands one tier above "apple";
+# "answer@5" sets the tier by hand;
+# anything else takes the tier whose answers are about as common in English.
+base = {d['id']: d['tiers'] for d in new}
+for id, t in hand.items(): base[id] = [a + b for a, b in zip(t, extend.get(id, [[]] * 6))]
+compact = lambda s: norm(s).replace(' ', '')
+for line in (HERE / 'extra.txt').read_text().splitlines():
+    if not line or line[0] == '#': continue
+    id, body = line.split(':', 1); ts = base[id]; at = {}
+    for i, t in enumerate(ts):
+        for a in t:
+            for k in a.split('/'): at.setdefault(compact(k), (i, a.split('/')[0]))
+    mid = [sorted(map(freq, t))[len(t) // 2] for t in ts]
+    adds = extend.setdefault(id, [[] for _ in range(6)]); pending = []; group = {}
+    raws = list(dict.fromkeys(filter(None, map(str.strip, body.split(',')))))
+    listed = set(at) | {compact(x.split('@')[0]) for x in raws if '=' not in x}
+    raws += list(dict.fromkeys(x.split('=')[1] for x in raws if '=' in x and compact(x.split('=')[1]) not in listed))
+    for raw in raws:
+        a, _, same = raw.partition('=')
+        if same: pending.append((a, same)); continue
+        a, _, fixed = a.partition('@')
+        if compact(a) in at: continue
+        words = norm(a).split(); part = [at[k][0] for k in (words[-1], words[0]) if len(words) > 1 and k in at]
+        tier = min(4, part[0] + 1) if part else max(1, min(4, min(range(6), key=lambda i: abs(mid[i] - freq(a)))))
+        if fixed: tier = int(fixed) - 1
+        name = a[0].upper() + a[1:]; at.setdefault(compact(a), (tier, name)); group[compact(name)] = (tier, [name])
+    for a, same in pending:
+        if compact(a) in at: continue
+        tier, name = at[compact(same)]; group.setdefault(compact(name), (tier, [name]))[1].append(a)
+    for tier, names in group.values(): adds[tier].append('/'.join(names))
 out = HERE.parent / 'public/js/data-more.js'
 out.write_text('/* Generated by tools/build-data.py. Lists: github.com/dariusk/corpora (CC0) plus tools/everyday.txt. */\n(function (root) {\n  const MORE = ' + json.dumps(dict(sets=new, extend=extend), ensure_ascii=False, separators=(',', ':')).replace('{"id"', '\n{"id"') + ';\n  root.KZ_MORE = MORE;\n  if (typeof module !== "undefined") module.exports = MORE;\n})(typeof window !== "undefined" ? window : globalThis);\n')
 for d in new: print(d['id'], [len(x) for x in d['tiers']], '|', ', '.join(d['tiers'][0][:7]), '|', ', '.join(d['tiers'][5][:5]))

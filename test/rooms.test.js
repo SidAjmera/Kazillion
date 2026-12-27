@@ -8,7 +8,7 @@ function seat(rooms, joined) {
   s.act = (type, extra) => rooms.act(s.code, s.token, { type, ...extra });
   return s;
 }
-const answerOf = (rooms, code, tier) => rooms.get(code).prompt.items.find(i => i.tier === tier).name;
+const answerOf = (rooms, code, tier) => { const { prompt } = rooms.get(code); return prompt.items.find(i => i.tier === tier).names.find(prompt.fits); };
 
 test('two rooms run side by side without touching each other', t => {
   const rooms = new Rooms(); t.after(() => rooms.close());

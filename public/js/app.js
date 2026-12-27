@@ -18,19 +18,26 @@
 
   // --- shared pieces
   let stopClock = () => {};
-  function show(html, focus) { stopClock(); app.innerHTML = html; window.scrollTo(0, 0); const f = focus && $(focus); if (f) f.focus({ preventScroll: true }); }
+  // depth 0 is the surface, 1 is as dark as the water gets. Each round of a run goes a little deeper.
+  function show(html, focus, depth = 0) { stopClock(); app.innerHTML = html; document.body.style.setProperty('--depth', depth); window.scrollTo(0, 0); const f = focus && $(focus); if (f) f.focus({ preventScroll: true }); }
   function on(map) { for (const [sel, fn] of Object.entries(map)) app.querySelectorAll(sel).forEach(el => el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', e => { e.preventDefault(); fn(e, el); })); }
   function clock(getEnd, total, done) {
-    const bar = $('.clock'); let over = false;
+    const gauge = $('.clock'), ring = gauge.querySelector('.left'), secs = gauge.querySelector('b'); let over = false;
     const tick = () => {
       const left = Math.max(0, getEnd() - Date.now());
-      bar.firstElementChild.style.transform = `scaleX(${left / total})`;
-      bar.classList.toggle('low', left < 8000); bar.setAttribute('aria-valuenow', Math.ceil(left / 1000));
+      ring.style.strokeDashoffset = 1 - Math.min(1, left / total);
+      gauge.classList.toggle('low', left < 8000); secs.textContent = Math.min(Math.ceil(total / 1000), Math.ceil(left / 1000));
       if (!left && !over) { over = true; stopClock(); done(); }
     };
     const id = setInterval(tick, 100); stopClock = () => { clearInterval(id); stopClock = () => {}; }; tick();
   }
-  const clockBar = `<div class="clock" role="timer" aria-label="Seconds left"><i></i></div>`;
+  const gauge = `<div class="clock" role="timer" aria-label="Seconds left"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="left" cx="50" cy="50" r="43" pathLength="1"/></svg><b>${SECONDS}</b></div>`;
+  const deep = (n, total) => Math.min(1, (n - 1) / ((total || 12) - 1 || 1));
+  const slate = p => `<div class="question">${gauge}<h2 class="prompt">${esc(ask(p))}</h2></div>`;
+  // Where a find sits on the scale from pebble to chrysalis.
+  const scale = tier => `<ol class="scale" aria-hidden="true">${TIERS.slice(1).map((t, i) => `<li class="${i + 1 === tier ? 'here' : ''}">${find(i + 1)}<span>${t.points}</span></li>`).join('')}</ol>`;
+  const rare = names => `<div class="rare"><h3>Rare ones you could have said</h3><ul class="chips">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  const result = (item, note = '') => { const t = TIERS[item ? item.tier : 0]; return `<div class="result t${item ? item.tier : 0}">${find(item ? item.tier : 0)}<div><h2>${item ? esc(item.name) : 'Nothing this time'}</h2><p>${item ? t.name : 'No points for this round'}${note}</p></div>${item ? `<b class="plus">+${t.points}</b>` : ''}</div>`; };
   function kelp(tiers, total) {
     const from = Math.max(0, tiers.length - 9), cells = tiers.slice(from).map(t => `<li>${find(t)}</li>`);
     if (!total || tiers.length < total) cells.push(`<li class="now">${find(0)}</li>`);
@@ -55,15 +62,16 @@
   function home() {
     if (location.search) history.replaceState(null, '', location.pathname);
     const day = saved.days[today()], s = streakNow(), going = saved.progress?.day === today();
+    const slots = (day || (going && saved.progress))?.log || [];
     show(`<div class="home"><div class="copy">
       <h1>Kazillion</h1>
       <p class="lead">Name something that fits. The fewer people who'd think of it, the more it scores.</p>
       <div class="modes">
-        <button class="btn main" id="daily"><b>${day ? 'See today\'s result' : going ? 'Finish today\'s run' : 'Play today\'s run'}</b><span>${day ? `You scored ${day.score}. ` : 'The same five prompts for everyone. '}${s ? `${plural(s, 'day')} in a row` : ''}</span></button>
-        <button class="btn" id="unlimited"><b>Unlimited</b><span>Pick a length, or just keep going</span></button>
-        <button class="btn party" id="party"><b>Shoal party</b><span>Live rooms for you and your friends</span></button>
+        <button class="btn main" id="daily"><b>${day ? 'See today\'s result' : going ? 'Finish today\'s run' : 'Play today\'s run'}</b><span>${day ? `You scored ${day.score}.` : 'The same five prompts for everyone.'}${s ? ` ${plural(s, 'day')} in a row.` : ''}</span><span class="slots" aria-hidden="true">${Array.from({ length: ROUNDS }, (_, i) => find(slots[i]?.tier || 0)).join('')}</span></button>
+        <button class="btn" id="unlimited">${find(3)}<b>Unlimited</b><span>Pick a length, or just keep going</span></button>
+        <button class="btn" id="party">${find(5)}<b>Shoal party</b><span>Live rooms for you and your friends</span></button>
       </div>
-      <div class="row"><button class="link" id="how">How it works</button><button class="link" id="past">Past days</button><button class="link" id="stats">Your stats</button></div>
+      <nav class="row"><button class="link" id="how">How it works</button><button class="link" id="past">Past days</button><button class="link" id="stats">Your stats</button></nav>
     </div>${lagoon()}</div>`);
     on({ '#daily': () => daily(today()), '#unlimited': () => setup(), '#party': () => partyDoor(), '#how': how, '#past': past, '#stats': stats });
   }
@@ -115,8 +123,8 @@
     if (run.total && run.log.length >= run.total) return finish(run);
     const prompt = run.next(), n = run.log.length + 1; let end = Date.now() + SECONDS * 1000;
     show(`<div class="page"><div class="top"><span>${run.total ? `Round ${n} of ${run.total}` : `Round ${n}`}</span><span class="score" aria-label="Score">${sum(run.log)}</span></div>
-      ${kelp(run.log.map(r => r.tier), run.total)}${clockBar}<h2 class="prompt">${esc(ask(prompt))}</h2>${answerForm}
-      <div class="row"><button class="link" id="pass">Skip this one</button><button class="link" id="quit">${run.total ? 'Leave run' : 'Finish run'}</button></div></div>`, '#answer');
+      ${kelp(run.log.map(r => r.tier), run.total)}<div class="slate">${slate(prompt)}${answerForm}</div>
+      <div class="row spread"><button class="link" id="pass">Skip this one</button><button class="link" id="quit">${run.total ? 'Leave run' : 'Finish run'}</button></div></div>`, '#answer', deep(n, run.total));
     say(ask(prompt));
     const settle = item => {
       stopClock(); run.log.push({ ask: ask(prompt), name: item ? item.name : null, tier: item ? item.tier : 0 });
@@ -127,16 +135,15 @@
     clock(() => end, SECONDS * 1000, () => settle(null));
     on({ form: () => {
       const res = KZ.check(prompt, $('#answer').value);
-      if (res.status === 'ok') return settle(res.item);
-      if (res.status !== 'empty') { end -= MISS_COST * 1000; miss({ status: res.status, name: res.item?.name }, prompt); }
+      if (res.status === 'ok') return settle({ name: res.name, tier: res.item.tier, entry: res.item });
+      if (res.status !== 'empty') { end -= MISS_COST * 1000; miss({ status: res.status, name: res.name }, prompt); }
     }, '#pass': () => settle(null), '#quit': () => run.total ? home() : finish(run) });
   }
   function reveal(run, prompt, item) {
-    const t = TIERS[item ? item.tier : 0], last = run.total && run.log.length >= run.total;
+    const t = item && TIERS[item.tier], last = run.total && run.log.length >= run.total;
     show(`<div class="page"><div class="top"><span>${run.total ? `Round ${run.log.length} of ${run.total}` : `Round ${run.log.length}`}</span><span class="score">${sum(run.log)}</span></div>${kelp(run.log.map(r => r.tier), run.total)}
-      <div class="result">${find(item ? item.tier : 0)}<div><h2>${item ? esc(item.name) : 'Nothing this time'}</h2><p>${item ? `${t.name}, ${t.points} points` : 'No points for this round'}</p></div></div>
-      <div class="sandy"><h3>Rare ones you could have said</h3><p>${KZ.suggest(prompt, 4, item).map(esc).join(', ')}</p><p>${prompt.items.length.toLocaleString()} answers count for “${esc(ask(prompt))}”.</p></div>
-      <div class="row"><button class="btn main big" id="next">${last ? 'See your score' : 'Next prompt'}</button>${run.total ? '' : '<button class="link" id="quit">Finish run</button>'}</div></div>`, '#next');
+      <div class="slate"><p class="asked">${esc(ask(prompt))}</p>${result(item)}${scale(item ? item.tier : 0)}${rare(KZ.suggest(prompt, 4, item?.entry))}</div>
+      <div class="row"><button class="btn main big" id="next">${last ? 'See your score' : 'Next prompt'}</button>${run.total ? '' : '<button class="link" id="quit">Finish run</button>'}</div></div>`, '#next', deep(run.log.length, run.total));
     say(item ? `${item.name}. ${t.name}, ${t.points} points.` : 'No points.');
     on({ '#next': () => play(run), '#quit': () => finish(run) });
   }
@@ -222,7 +229,7 @@
         $('#people').innerHTML = roster(s, 'play');
         if (me.done) lockIn(s);
       } else {
-        show(`<div class="page"><div class="top"><span>Round ${s.round} of ${s.rounds}</span><span>Room ${s.code}</span></div>${clockBar}<h2 class="prompt">${esc(ask(s.prompt))}</h2><div id="slot">${answerForm}<button class="link" id="pass">Skip this one</button></div><div id="people">${roster(s, 'play')}</div>${out}</div>`, '#answer');
+        show(`<div class="page"><div class="top"><span>Round ${s.round} of ${s.rounds}</span><span>Room ${s.code}</span></div><div class="slate">${slate(s.prompt)}<div id="slot">${answerForm}<button class="link" id="pass">Skip this one</button></div></div><div id="people">${roster(s, 'play')}</div>${out}</div>`, '#answer', deep(s.round, s.rounds));
         say(ask(s.prompt)); clock(() => room ? room.state.deadline + room.skew : 0, SECONDS * 1000, () => { if (room?.state.phase === 'play') { quietly(act('pass', { round: s.round })); } });
         on({ form: async () => {
           const box = $('#answer'), text = box.value; if (!text.trim()) return;
@@ -232,7 +239,7 @@
       }
     } else if (s.phase === 'reveal') {
       show(`<div class="page"><div class="top"><span>Round ${s.round} of ${s.rounds}</span><span>Room ${s.code}</span></div><h2>${esc(ask(s.prompt))}</h2>${roster(s, 'reveal')}
-        <p>Rare ones you could have said: ${s.best.map(esc).join(', ')}.</p><div class="row">${host ? `<button class="btn main" id="next">${s.round >= s.rounds ? 'Show the winner' : 'Next prompt'}</button>` : '<span>Next prompt in a few seconds</span>'}${out}</div><p class="err"></p></div>`);
+        <div class="slate">${rare(s.best)}</div><div class="row">${host ? `<button class="btn main" id="next">${s.round >= s.rounds ? 'Show the winner' : 'Next prompt'}</button>` : '<span>Next prompt in a few seconds</span>'}${out}</div><p class="err"></p></div>`, '', deep(s.round, s.rounds));
       on({ '#next': () => quietly(act('next')) });
     } else {
       const top = Math.max(...s.players.map(p => p.score)), won = s.players.filter(p => p.score === top), perfect = top === s.rounds * 100 && s.rounds >= ROUNDS;
@@ -244,7 +251,7 @@
   }
   function lockIn(s) {
     const slot = $('#slot'); if (!slot || slot.dataset.done) return; slot.dataset.done = 1;
-    slot.innerHTML = `<div class="result">${find(s.mine ? s.mine.tier : 0)}<div><h2>${s.mine ? esc(s.mine.name) : 'Sitting this one out'}</h2><p>${s.mine ? `${TIERS[s.mine.tier].name}, ${TIERS[s.mine.tier].points} points. ` : ''}Waiting for the others.</p></div></div>`;
+slot.innerHTML = s.mine ? result(s.mine, '. Waiting for the others.') : '<p class="hint">Sitting this one out. Waiting for the others.</p>';
   }
 
   // --- links: ?room=CODE joins a party, ?run=CODE&rounds=N&topic=T replays a run
