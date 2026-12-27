@@ -69,5 +69,5 @@ function createServer(options) {
 module.exports = { createServer };
 if (require.main === module) {
   const port = process.env.PORT || 3000;
-  createServer().listen(port, () => console.log(`Krazillion is running on http://localhost:${port}`));
+  createServer().listen(port, () => console.log(`Kazillion is running on http://localhost:${port}`));
 }

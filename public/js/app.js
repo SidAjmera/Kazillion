@@ -9,8 +9,8 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   // --- saved progress
-  const KEY = 'krazillion';
-  const saved = Object.assign({ runs: 0, answers: 0, points: 0, chrysalises: 0, best: 0, streak: 0, bestStreak: 0, lastDay: '', days: {}, progress: null, name: '' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+  const KEY = 'kazillion'; // progress saved under the game's old name is still read
+  const saved = Object.assign({ runs: 0, answers: 0, points: 0, chrysalises: 0, best: 0, streak: 0, bestStreak: 0, lastDay: '', days: {}, progress: null, name: '' }, (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('krazillion')) || {}; } catch { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private mode: play on without saving */ } };
   const today = () => KZ.dayKey();
   const streakNow = () => [today(), KZ.previousDay(today())].includes(saved.lastDay) ? saved.streak : 0;
@@ -56,7 +56,7 @@
     if (location.search) history.replaceState(null, '', location.pathname);
     const day = saved.days[today()], s = streakNow(), going = saved.progress?.day === today();
     show(`<div class="home"><div class="copy">
-      <h1>Krazillion</h1>
+      <h1>Kazillion</h1>
       <p class="lead">Name something that fits. The fewer people who'd think of it, the more it scores.</p>
       <div class="modes">
         <button class="btn main" id="daily"><b>${day ? 'See today\'s result' : going ? 'Finish today\'s run' : 'Play today\'s run'}</b><span>${day ? `You scored ${day.score}. ` : 'The same five prompts for everyone. '}${s ? `${plural(s, 'day')} in a row` : ''}</span></button>
@@ -153,7 +153,7 @@
     }
     const marks = ['⚫', '🪨', '🐚', '⭐', '🟣', '⚪', '🦋'];
     const link = !base() ? '' : run.day ? base() : `${base()}?run=${run.code}&rounds=${run.total}${run.topic ? '&topic=' + encodeURIComponent(run.topic) : ''}`;
-    const text = `Krazillion ${run.day ? pretty(run.day) : 'run ' + run.code}: ${score}/${max}\n${run.log.slice(-20).map(r => marks[r.tier]).join('')}\n${link}`.trim();
+    const text = `Kazillion ${run.day ? pretty(run.day) : 'run ' + run.code}: ${score}/${max}\n${run.log.slice(-20).map(r => marks[r.tier]).join('')}\n${link}`.trim();
     show(`<div class="page">${back}${perfect ? angel() : ''}<h1>${perfect ? 'It hatched. A perfect run.' : run.day ? `Daily run, ${pretty(run.day)}` : 'Run finished'}</h1>
       <p class="total">${score}</p><p>out of ${max.toLocaleString()}${run.day === today() ? `. ${plural(streakNow(), 'day')} in a row.` : ''}</p>${kelp(run.log.map(r => r.tier), run.log.length)}
       <div class="row">${run.day ? '<button class="btn main" id="more">Play unlimited</button>' : '<button class="btn main" id="again">Play again</button>'}<button class="btn" id="share">Copy result</button></div>
@@ -165,13 +165,13 @@
 
   // --- party rooms
   let room = null; // { code, token, id, source, state, skew }
-  const seatKey = 'krazillion-seat';
+  const seatKey = 'kazillion-seat';
   const seat = { get() { try { return JSON.parse(sessionStorage.getItem(seatKey)); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem(seatKey, JSON.stringify(v)) : sessionStorage.removeItem(seatKey); } catch { /* no storage: a refresh will need a rejoin */ } } };
   async function api(path, body) {
     let res; try { res = await fetch('api/rooms' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
     catch { throw new Error('Can\'t reach the party server. Check your connection and try again.'); }
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw new Error(data?.error || 'Party rooms need the Krazillion server, and it isn\'t running here.');
+    if (!res.ok || !data) throw new Error(data?.error || 'Party rooms need the Kazillion server, and it isn\'t running here.');
     return data;
   }
   const act = (type, extra) => api(`/${room.code}/act`, { token: room.token, type, ...extra });

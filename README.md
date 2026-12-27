@@ -1,4 +1,4 @@
-# Krazillion
+# Kazillion
 
 A free trivia game set in a lagoon. You get a prompt and 30 seconds. Any answer that fits scores, and the rarer it is, the more it's worth: pebble 10, shell 20, starfish 40, urchin 60, pearl 80, chrysalis 100. Five chrysalises make a perfect 500. No ads, accounts or limits.
 
