@@ -6,6 +6,13 @@
 <title>Kazillion</title>
 <meta name="description" content="A free trivia game by the lagoon. Name something that fits, and the rarer your answer, the more it scores.">
 <meta name="theme-color" content="#0b4a55">
+<meta property="og:title" content="Kazillion">
+<meta property="og:description" content="Name something that fits. The fewer people who'd think of it, the more it scores.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kazillion.vercel.app/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="icon" href="img/icon.png" type="image/png">
 <link rel="preload" href="img/lagoon.webp" as="image">
 <link rel="preload" href="fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,6 +22,7 @@
 <body>
 <div class="water" aria-hidden="true"><i></i><i></i></div>
 <main id="app"></main>
+<div id="net" role="status"></div>
 <div id="live" class="sr" aria-live="polite"></div>
 <noscript>Kazillion needs JavaScript to run.</noscript>
 <script src="js/data.js"></script>

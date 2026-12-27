@@ -18,7 +18,7 @@
   const letters = s => normalize(s).replace(/[^a-z]/g, '');
 
   // Singular and plural, British and American, and "and" / "n" / "&" all count as the same answer.
-  const SAME = { mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', oxen: 'ox', wolves: 'wolf', knives: 'knife', calves: 'calf', leaves: 'leaf', loaves: 'loaf', scarves: 'scarf',
+  const SAME = { __proto__: null, mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', oxen: 'ox', wolves: 'wolf', knives: 'knife', calves: 'calf', leaves: 'leaf', loaves: 'loaf', scarves: 'scarf',
     lice: 'louse', shelves: 'shelf', potatoes: 'potato', tomatoes: 'tomato', mangoes: 'mango', grey: 'gray', colour: 'color', colouring: 'coloring', yoghurt: 'yogurt', chilli: 'chili', chile: 'chili', chillies: 'chili',
     chilies: 'chili', jewellery: 'jewelry', theatre: 'theater', centre: 'center', harbour: 'harbor', aluminium: 'aluminum', whisky: 'whiskey', doughnut: 'donut', doughnuts: 'donut', barbecue: 'bbq', barbeque: 'bbq',
     saint: 'st', mount: 'mt', flavour: 'flavor', armour: 'armor', travelling: 'traveling', moustache: 'mustache', pyjamas: 'pajama', pyjama: 'pajama', policemen: 'policeman', firemen: 'fireman', and: '', n: '' };
@@ -117,8 +117,8 @@
   const makeRun = (seed, n = ROUNDS, topic) => { const next = stream(seed, topic); return Array.from({ length: n }, next); };
 
   // A few of the rarest valid answers, shown after a round.
-  function suggest(prompt, n = 3, except = null) {
-    return prompt.items.filter(i => i !== except && i.tier >= 5)
+  function suggest(prompt, n = 3, said = []) {
+    return prompt.items.filter(i => !said.includes(i) && i.tier >= 5)
       .map(i => ({ i, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, n).map(x => x.i.names.find(prompt.fits));
   }
 

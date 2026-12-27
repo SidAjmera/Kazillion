@@ -38,3 +38,10 @@ cat: hairless=sphynx, hairless cat=sphynx, british blue=british shorthair, domes
 rivers: white nile, east river, charles river, charles, connecticut river, connecticut, susquehanna, savannah, illinois, wisconsin, sacramento, san joaquin, rio negro, dordogne, somme, marne, meuse, neva, guadalquivir, tees, wear, humber, ouse, wye, dee, forth, tay, spey, exe, tamar, medway, lee, boyne, lagan, irrawaddy, yarra, brisbane, swan, waikato, river kwai
 seas: antarctic=southern, north atlantic, south pacific, med=mediterranean, sea of galilee, sea of marmara, san francisco bay, botany bay, bay of pigs, guantanamo bay, tampa bay, gulf of america=gulf of mexico, gulf of aqaba, gulf of suez, green bay, cardigan bay, morecambe bay
 nationality: bosnian, bajan=barbadian, argentinian=argentine, laotian=lao, philippine=filipino, nepali=nepalese, persian=iranian, saudi=saudi arabian, kiwi=new zealander, maori, luxembourgish=luxembourger, slovakian=slovak
+africa: central african republic@5, CAR=central african republic
+asia: taiwan@3, palestine@4, russia@2, cyprus@4
+europe: turkey@2, georgia@4, armenia@5, azerbaijan@5, northern ireland@3
+eurocaps: vatican city@4, ankara@4, belfast@3, tbilisi@5, yerevan@6, baku@5
+currencies: colon@5, escudo@5, convertible mark@6, florin@6, guilder@6, zimbabwe gold@6, zig=zimbabwe gold
+shakespeare: edward iii@6
+greek: heracles@2, hercules=heracles, psyche@4, circe@4, calliope@4, clio@5, thalia@5, urania@6, maia@5, thetis@5, kratos@4, dike@6, astraea@6, eirene@6, asteria@6, dione@6, pallas@6, ananke@6, bia@6, peitho@6, terpsichore@5, euterpe@6, erato@6, melpomene@6, polyhymnia@6
