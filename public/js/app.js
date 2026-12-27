@@ -1,6 +1,6 @@
 /* Screens, solo play, saved progress and the party-room client. */
 (function () {
-  const { TIERS, ROUNDS, SECONDS, MISS_COST } = KZ, { find, butterfly, lagoon } = KZ_ART;
+  const { TIERS, ROUNDS, SECONDS, MISS_COST } = KZ, { find, angel, lagoon } = KZ_ART;
   const app = document.getElementById('app'), live = document.getElementById('live');
   const $ = s => app.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -73,7 +73,7 @@
       <p>You get a prompt and ${SECONDS} seconds. Type one answer that fits. Anything on our list scores, and answers fewer people think of score more.</p>
       <div class="ladder">${TIERS.slice(1).map((t, i) => `<div>${find(i + 1)}<b>${t.points}</b><span>${t.name}</span></div>`).join('')}</div>
       <p>A wrong guess costs ${MISS_COST} seconds, but you can try again until the clock runs out. Small spelling mistakes are fine.</p>
-      <p>Find five chrysalises in a five-round run and you score 500, the perfect run. That's when the chrysalis hatches.</p>
+      <p>Find five chrysalises in a five-round run and you score 500, the perfect run. That's when the chrysalis hatches into a sea angel.</p>
       <p>Rarity is our own estimate, based on hand ranking and how often each word turns up in everyday English.</p></div>`);
     on({ '#home': home });
   }
@@ -154,7 +154,7 @@
     const marks = ['⚫', '🪨', '🐚', '⭐', '🟣', '⚪', '🦋'];
     const link = !base() ? '' : run.day ? base() : `${base()}?run=${run.code}&rounds=${run.total}${run.topic ? '&topic=' + encodeURIComponent(run.topic) : ''}`;
     const text = `Krazillion ${run.day ? pretty(run.day) : 'run ' + run.code}: ${score}/${max}\n${run.log.slice(-20).map(r => marks[r.tier]).join('')}\n${link}`.trim();
-    show(`<div class="page">${back}${perfect ? butterfly() : ''}<h1>${perfect ? 'It hatched. A perfect run.' : run.day ? `Daily run, ${pretty(run.day)}` : 'Run finished'}</h1>
+    show(`<div class="page">${back}${perfect ? angel() : ''}<h1>${perfect ? 'It hatched. A perfect run.' : run.day ? `Daily run, ${pretty(run.day)}` : 'Run finished'}</h1>
       <p class="total">${score}</p><p>out of ${max.toLocaleString()}${run.day === today() ? `. ${plural(streakNow(), 'day')} in a row.` : ''}</p>${kelp(run.log.map(r => r.tier), run.log.length)}
       <div class="row">${run.day ? '<button class="btn main" id="more">Play unlimited</button>' : '<button class="btn main" id="again">Play again</button>'}<button class="btn" id="share">Copy result</button></div>
       ${run.day ? '' : `<p>Run code <b>${run.code}</b>. Anyone who enters it with the same length and topic gets the same prompts.</p>`}
@@ -234,7 +234,7 @@
       on({ '#next': () => quietly(act('next')) });
     } else {
       const top = Math.max(...s.players.map(p => p.score)), won = s.players.filter(p => p.score === top), perfect = top === s.rounds * 100 && s.rounds >= ROUNDS;
-      show(`<div class="page">${perfect ? butterfly() : ''}<h1>${top === 0 ? 'Nobody scored. Rematch?' : won.length > 1 ? `A tie: ${won.map(p => esc(p.name)).join(' and ')}` : `${esc(won[0].name)} wins`}</h1>${roster(s, 'final')}
+      show(`<div class="page">${perfect ? angel() : ''}<h1>${top === 0 ? 'Nobody scored. Rematch?' : won.length > 1 ? `A tie: ${won.map(p => esc(p.name)).join(' and ')}` : `${esc(won[0].name)} wins`}</h1>${roster(s, 'final')}
         <div class="row">${host ? '<button class="btn main big" id="start">Play again</button><button class="btn" id="lobby">Change rounds</button>' : '<span>The host can start another game.</span>'}${out}</div><p class="err"></p></div>`);
       on({ '#start': () => quietly(act('start')), '#lobby': () => quietly(act('lobby')) });
     }
