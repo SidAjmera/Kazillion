@@ -3,9 +3,5 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "",
-  "outputDirectory": "public",
-  "rewrites": [
-    { "source": "/api/rooms", "destination": "https://krazillion-rujg.onrender.com/api/rooms" },
-    { "source": "/api/rooms/:path*", "destination": "https://krazillion-rujg.onrender.com/api/rooms/:path*" }
-  ]
+  "outputDirectory": "public"
 }

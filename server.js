@@ -6,6 +6,7 @@ const path = require('node:path');
 const { Rooms, RoomError } = require('./rooms.js');
 
 const PUBLIC = path.join(__dirname, 'public');
+const SITE = 'https://kazillion.vercel.app'; // the one other origin allowed to use the party rooms
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 function readJson(req) {
@@ -56,11 +57,15 @@ function createServer(options) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/healthz') return json(res, 200, { ok: true });
-    if (url.pathname === '/api/rooms' || url.pathname.startsWith('/api/rooms/'))
+    if (url.pathname === '/api/rooms' || url.pathname.startsWith('/api/rooms/')) {
+      res.setHeader('vary', 'origin');
+      if (req.headers.origin === SITE) res.setHeader('access-control-allow-origin', SITE);
+      if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }); return res.end(); }
       return api(req, res, url).catch(e => {
         if (!(e instanceof RoomError)) console.error(e);
         if (!res.headersSent && !res.destroyed) json(res, e.status || 500, { error: e instanceof RoomError ? e.message : 'Something broke on the server.' });
       });
+    }
     file(req, res, url);
   });
   server.on('close', () => rooms.close());

@@ -19,7 +19,7 @@ Opening `public/index.html` directly also works, without party rooms.
 
 ### Vercel in front
 
-`vercel.json` serves `public` from Vercel and forwards `/api/rooms` to the Render service, because party rooms need one long-running server. If the Render address changes, update it there.
+`vercel.json` serves `public` from Vercel. The page calls the Render service directly for party rooms, because they need one long-running server. If either address changes, update `PARTY` in `public/js/app.js` and `SITE` in `server.js`.
 
 ## Answers
 

@@ -167,8 +167,10 @@
   let room = null; // { code, token, id, source, state, skew }
   const seatKey = 'kazillion-seat';
   const seat = { get() { try { return JSON.parse(sessionStorage.getItem(seatKey)); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem(seatKey, JSON.stringify(v)) : sessionStorage.removeItem(seatKey); } catch { /* no storage: a refresh will need a rejoin */ } } };
+  // Vercel serves only the pages; party rooms live on one long-running server.
+  const PARTY = location.hostname.endsWith('.vercel.app') ? 'https://krazillion-rujg.onrender.com/api/rooms' : 'api/rooms';
   async function api(path, body) {
-    let res; try { res = await fetch('api/rooms' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+    let res; try { res = await fetch(PARTY + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
     catch { throw new Error('Can\'t reach the party server. Check your connection and try again.'); }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) throw new Error(data?.error || 'Party rooms need the Kazillion server, and it isn\'t running here.');
@@ -195,7 +197,7 @@
   function enter(joined) {
     seat.set(joined); room = { ...joined, state: null, skew: 0 }; const mine = room;
     history.replaceState(null, '', `${location.pathname}?room=${room.code}`);
-    room.source = new EventSource(`api/rooms/${room.code}/events?token=${room.token}`);
+    room.source = new EventSource(`${PARTY}/${room.code}/events?token=${room.token}`);
     room.source.onmessage = e => { if (room !== mine) return; const s = JSON.parse(e.data), prev = room.state; room.state = s; room.skew = Date.now() - s.now; drawRoom(prev); };
     room.source.onerror = () => { if (!unloading && room === mine && room.source.readyState === EventSource.CLOSED) { exit(); partyDoor(joined.code, 'You lost your place in that room. Join again.'); } };
     room.beat = setInterval(() => act('ping').catch(() => {}), 60e3);
